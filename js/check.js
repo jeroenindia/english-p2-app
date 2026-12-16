@@ -14,14 +14,38 @@
     "what's": "what is", "let's": "let us", "i'll": "i will", "we'll": "we will",
   };
 
-  /** Normalize for comparing: lower case, no punctuation, contractions expanded, numbers as digits kept. */
+  /* Number words, so "19" and "nineteen" count as the same answer
+     (speech recognition usually writes numbers as digits). */
+  const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+  const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+
+  /** Replace number words ("twenty-one", "twenty one", "nineteen") with digits. */
+  function numbersToDigits(words) {
+    const out = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const [a, b] = w.split("-");
+      if (TENS[a] !== undefined && b && ONES.indexOf(b) > 0 && ONES.indexOf(b) < 10) {
+        out.push(String(TENS[a] + ONES.indexOf(b)));          // twenty-one
+      } else if (TENS[w] !== undefined) {
+        const next = ONES.indexOf(words[i + 1]);
+        if (next > 0 && next < 10) { out.push(String(TENS[w] + next)); i++; } // twenty one
+        else out.push(String(TENS[w]));
+      } else if (ONES.includes(w) && w !== "one") {
+        out.push(String(ONES.indexOf(w)));                     // "one" stays: "the round one"
+      } else out.push(w);
+    }
+    return out;
+  }
+
+  /** Normalize for comparing: lower case, no punctuation, contractions expanded, numbers as digits. */
   function canon(s) {
-    return App.normalize(s)
+    const words = App.normalize(s)
       .split(" ")
-      .map((w) => CONTRACTIONS[w] || w)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
+      .flatMap((w) => (CONTRACTIONS[w] || w).split(" "))
+      .filter(Boolean);
+    return numbersToDigits(words).join(" ");
   }
 
   /** Levenshtein distance between two arrays (letters or words). */
