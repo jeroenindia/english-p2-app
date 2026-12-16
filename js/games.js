@@ -194,7 +194,7 @@
     const targets = pick(pool, Math.min(8, pool.length));
     const res = [];
     let i = 0, timers = [];
-    const stop = () => { timers.forEach(clearInterval); timers = []; };
+    const stop = () => { timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); timers = []; };
     const next = () => {
       stop();
       if (i >= targets.length) return App.finish(box, res.filter(Boolean).length, targets.length, () => bubbles(box, words, key), done(key, res));
@@ -206,17 +206,19 @@
       const hear = () => App.say(t.en);
       box.querySelector("#hear").onclick = hear;
       setTimeout(hear, 300);
-      let missed = false, n = 0;
+      let missed = false;
       const others = pool.filter((w) => w.en !== t.en);
-      const spawn = () => {
-        if (!document.body.contains(pond)) return stop();
-        const w = n % 3 === 0 ? t : others[Math.floor(Math.random() * others.length)];
-        n++;
+      const nLanes = pond.clientWidth < 450 ? 4 : 5;        // columns, so bubbles don't overlap or get cut off
+
+      /** One bubble. startAt (s) > 0 means it is already part-way up when it appears. */
+      const bubble = (w, lane, startAt) => {
         const b = document.createElement("button");
         b.className = "bub";
         b.textContent = w.en;
-        b.style.left = 4 + Math.random() * 72 + "%";
-        b.style.animationDuration = 6 + Math.random() * 3 + "s";
+        b.style.left = `calc((100% - var(--bub)) * ${lane / (nLanes - 1)})`;
+        const dur = 7 + Math.random() * 4;                   // different speeds
+        b.style.animationDuration = dur + "s";
+        b.style.animationDelay = -Math.min(startAt, dur * 0.7) + "s";
         b.onclick = () => {
           if (w.en === t.en) {
             b.classList.add("pop");
@@ -235,8 +237,23 @@
         b.addEventListener("animationend", (e) => e.animationName === "rise" && b.remove());
         pond.appendChild(b);
       };
-      spawn();
-      timers.push(setInterval(spawn, 1100));
+
+      /**
+       * A wave: the right word plus 3-4 others, in random lanes and at
+       * random heights, so the right bubble is not always the top one.
+       */
+      const wave = (first) => {
+        if (!document.body.contains(pond)) return stop();
+        const words = shuffle([t, ...pick(others, nLanes - 1 - Math.floor(Math.random() * 2))]);
+        const lanes = shuffle([...Array(nLanes).keys()]);
+        words.forEach((w, k) => {
+          const startAt = first ? Math.random() * 5 : 0;     // first wave fills the pond at once
+          const wait = first ? 0 : Math.random() * 2200;     // later waves come in one by one
+          timers.push(setTimeout(() => document.body.contains(pond) && bubble(w, lanes[k], startAt), wait));
+        });
+      };
+      wave(true);
+      timers.push(setInterval(() => wave(false), 3200));
     };
     next();
   }

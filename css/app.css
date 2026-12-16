@@ -273,7 +273,9 @@ textarea { font-size: 17px; min-height: 160px; }
 .mem button.gone { background: var(--mint-l); color: var(--ink); border: 3px solid var(--mint); box-shadow: none; opacity: .7; }
 .mem button .lbl { font-size: 16px; display: block; }
 .pond { position: relative; height: min(60vh, 420px); border-radius: 22px; overflow: hidden; background: linear-gradient(light-dark(#d7f3ff,#173250), light-dark(#7fd1f5,#0e2238)); }
-.bub { position: absolute; bottom: -90px; border: 0; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff, rgba(255,255,255,.55) 30%, rgba(120,200,255,.45)); color: #1b3a5a; font-weight: 700; font-size: 17px; box-shadow: inset 0 0 0 3px rgba(255,255,255,.8); animation: rise linear forwards; padding: 4px; }
+.pond { --bub: 96px; }
+@media (max-width: 500px) { .pond { --bub: 78px; } .bub { font-size: 15px !important; } }
+.bub { position: absolute; bottom: -90px; border: 0; width: var(--bub); height: var(--bub); border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff, rgba(255,255,255,.55) 30%, rgba(120,200,255,.45)); color: #1b3a5a; font-weight: 700; font-size: 17px; box-shadow: inset 0 0 0 3px rgba(255,255,255,.8); animation: rise linear forwards; padding: 4px; }
 .bub.pop { animation: burst .3s forwards; }
 @keyframes rise { to { transform: translateY(calc(-1 * min(60vh, 420px) - 120px)); } }
 @keyframes burst { to { transform: scale(1.6); opacity: 0; } }
