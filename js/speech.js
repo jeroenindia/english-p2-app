@@ -22,21 +22,44 @@
     synth.onvoiceschanged = loadVoices;
   }
 
+  // iPhone / iPad (iPadOS also reports itself as a Mac with touch).
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
   /** Best voice for a language: prefers natural/Google voices. */
   function voiceFor(lang) {
-    const list = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
+    const list = voices.filter((v) => v.lang && v.lang.toLowerCase().replace("_", "-").startsWith(lang));
     if (!list.length) return null;
     const score = (v) =>
-      (/natural|neural|google|samantha|siri|premium|enhanced/i.test(v.name) ? 2 : 0) +
+      (/natural|neural|google|samantha|premium|enhanced/i.test(v.name) ? 2 : 0) +
       (/en-us|th-th/i.test(v.lang) ? 1 : 0) +
-      (v.localService ? 0.5 : 0);
+      (v.localService ? 0.5 : 0) -
+      (/siri|eloquence|bells|bubbles|boing|jester|whisper|zarvox|trinoids|organ|cellos|albert|bahh|superstar|wobble|good news|bad news/i.test(v.name) ? 5 : 0);
     return list.sort((a, b) => score(b) - score(a))[0];
   }
 
   /** True when the device can speak this language by itself. */
   App.canSpeak = (lang = "en") => !!(synth && (voiceFor(lang) || (lang === "en" && voices.length === 0)));
 
+  /*
+   * iPad / iPhone only allow sound after the first tap, and only if speech
+   * is started inside that tap. Speak a silent word on the first touch so
+   * later speech (also from timers) is allowed.
+   */
+  let unlocked = !IOS;
+  function unlock() {
+    if (unlocked || !synth) return;
+    unlocked = true;
+    try {
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      synth.speak(u);
+    } catch (e) {}
+  }
+  ["touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, unlock, { capture: true, passive: true }));
+
   let speakingToken = 0;
+  let current = null; // keep the utterance alive: Safari drops events of collected utterances
 
   /**
    * Speak text. opts: { lang: "en"|"th", rate, pitch, onWord(charIndex, len), onEnd }
@@ -46,26 +69,44 @@
     const lang = opts.lang || "en";
     const rate = opts.rate ?? App.state.rate ?? 0.85;
     const token = ++speakingToken;
-    App.stopSpeaking(true);
+    // Only cancel when something is playing: on iPad, cancel() right
+    // before speak() often swallows the new sentence.
+    const busy = synth && (synth.speaking || synth.pending);
+    App.stopSpeaking(true, !busy);
 
-    if (synth && (voiceFor(lang) || (lang === "en" && voices.length === 0))) {
+    if (synth && (voiceFor(lang) || (lang === "en" && voices.length === 0) || (IOS && voices.length === 0))) {
       return new Promise((resolve) => {
         const u = new SpeechSynthesisUtterance(text);
         const v = voiceFor(lang);
+        // On iPad pick no voice unless the list is known: iOS then uses its default voice for the language.
         if (v) u.voice = v;
         u.lang = v?.lang || (lang === "th" ? "th-TH" : "en-US");
         u.rate = rate;
         u.pitch = opts.pitch ?? 1.05;
+        u.volume = 1;
         u.onboundary = (e) => {
           if (e.name === "word" || e.charIndex !== undefined) opts.onWord?.(e.charIndex, e.charLength);
         };
+        let finished = false;
         const done = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(guard);
           if (token === speakingToken) opts.onEnd?.();
           resolve();
         };
         u.onend = done;
         u.onerror = done;
-        synth.speak(u);
+        // Safety net: some browsers never send "end"; don't let stories hang.
+        const guard = setTimeout(done, 2500 + (text.length * 130) / Math.max(0.4, rate));
+        current = u;
+        const go = () => {
+          if (token !== speakingToken) return done();
+          try { synth.resume(); } catch (e) {} // Safari can get stuck "paused"
+          synth.speak(u);
+        };
+        if (busy) setTimeout(go, IOS ? 120 : 30);
+        else go();
       });
     }
     return sayWithClaude(text, lang, rate, opts).then(() => opts.onEnd?.());
@@ -85,10 +126,10 @@
     }
   }
 
-  App.stopSpeaking = (keepToken) => {
+  App.stopSpeaking = (keepToken, skipCancel) => {
     if (!keepToken) speakingToken++;
     try {
-      synth?.cancel();
+      if (!skipCancel && synth && (synth.speaking || synth.pending)) synth.cancel();
     } catch (e) {}
     App.cap.tts?.then((t) => t && t.stop?.()).catch(() => {});
   };
