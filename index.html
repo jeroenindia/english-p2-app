@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>English P2</title>
+  <meta name="claude:search" content="A colourful English learning app for Thai children in Pathom 2 (grade 2), built around the textbook's ten units. Children tap words for instant Thai translations, listen to stories and dialogues read aloud, take spelling tests from spoken words, check their workbook answers with a highlighted difference, and play picture games to earn stars and animal stickers. Parents can add their own books and articles.">
+  <meta name="theme-color" content="#e8457c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Mitr:wght@400;500&display=swap">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="top">
+    <button id="backBtn" aria-label="Back" hidden>⬅</button>
+    <div class="title" id="topTitle">English P2 · ภาษาอังกฤษ ป.2</div>
+    <button id="transBtn" aria-label="Translate">🌐 <span class="hide-s">แปล</span></button>
+    <button id="starBtn" class="star-badge" aria-label="My stars">⭐ <span id="starCount">0</span></button>
+    <button id="setBtn" aria-label="Settings">⚙️</button>
+    <claude-share></claude-share>
+  </header>
+
+  <main id="view">
+    <p class="center muted">Loading… กำลังโหลด…</p>
+  </main>
+
+  <!-- Books: add more files here (see docs/ADDING_BOOKS.md) -->
+  <script src="js/core.js"></script>
+  <script src="books/p2-english.js"></script>
+
+  <script src="js/icons.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/translate.js"></script>
+  <script src="js/check.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/exercises.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
